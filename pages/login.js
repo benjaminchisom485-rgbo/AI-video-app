@@ -1,6 +1,6 @@
 export default function Plans() {
   const plans = [
-    {name:"Daily", price:2500, days:1},
+    {name:"Daily", price:2000, days:1},
     {name:"Weekly", price:7500, days:7},
     {name:"Monthly", price:20000, days:30},
     {name:"Yearly", price:60000, days:365},
