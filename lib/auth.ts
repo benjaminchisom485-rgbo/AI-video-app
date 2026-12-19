@@ -15,6 +15,81 @@ const extraTrustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? '')
   .map((origin) => origin.trim())
   .filter(Boolean)
 
+const staticTrustedOrigins = [
+  ...(process.env.NODE_ENV === 'development'
+    ? [
+        'http://localhost:3000',
+        ...(process.env.V0_RUNTIME_URL ? [process.env.V0_RUNTIME_URL] : []),
+        ...(process.env.V0_DEV_APP_URL ? [process.env.V0_DEV_APP_URL] : []),
+        ...(process.env.V0_BUILD_URL ? [process.env.V0_BUILD_URL] : []),
+        ...(process.env.V0_SANDBOX_URL ? [process.env.V0_SANDBOX_URL] : []),
+      ]
+    : []),
+  ...(process.env.NODE_ENV === 'production'
+    ? [
+        ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+        ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
+          ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
+          : []),
+      ]
+    : []),
+  ...extraTrustedOrigins,
+]
+
+const PREVIEW_HOST_SUFFIXES = ['.v0.build', '.v0.app', '.vercel.run']
+
+function firstHeaderValue(value: string | null) {
+  return value?.split(',')[0]?.trim() || null
+}
+
+// A workspace preview can be served through a proxy host (for example
+// *.v0.build) that is not present in the dev server's environment, leaving the
+// V0_* variables above unset. In development, accept an Origin only when it
+// matches the exact host this request was addressed to, so a cross-site origin
+// can never become trusted.
+function developmentRequestOrigin(request?: Request) {
+  if (process.env.NODE_ENV !== 'development' || !request) return []
+  const origin = request.headers.get('origin')
+  if (!origin) return []
+
+  let requestUrl: URL | null = null
+  try {
+    requestUrl = new URL(request.url)
+  } catch {
+    requestUrl = null
+  }
+
+  const protocols = new Set<string>(['https'])
+  if (requestUrl) protocols.add(requestUrl.protocol.slice(0, -1))
+  const forwardedProto = firstHeaderValue(request.headers.get('x-forwarded-proto'))
+  if (forwardedProto === 'http' || forwardedProto === 'https') protocols.add(forwardedProto)
+
+  const hosts = [
+    requestUrl?.host,
+    firstHeaderValue(request.headers.get('host')),
+    firstHeaderValue(request.headers.get('x-forwarded-host')),
+  ]
+
+  for (const host of hosts) {
+    if (!host) continue
+    for (const protocol of protocols) {
+      try {
+        const candidate = new URL(`${protocol}://${host}`)
+        const hostname = candidate.hostname.toLowerCase()
+        const isPreviewHost =
+          hostname === 'localhost' ||
+          hostname === '127.0.0.1' ||
+          PREVIEW_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix))
+        if (isPreviewHost && candidate.origin === origin) return [origin]
+      } catch {
+        // Ignore malformed host header values.
+      }
+    }
+  }
+
+  return []
+}
+
 export const auth = betterAuth({
   database: pool,
   baseURL: resolveBaseUrl(),
@@ -22,25 +97,9 @@ export const auth = betterAuth({
     enabled: true,
     autoSignIn: true,
   },
-  trustedOrigins: [
-    ...(process.env.NODE_ENV === 'development'
-      ? [
-          'http://localhost:3000',
-          ...(process.env.V0_RUNTIME_URL ? [process.env.V0_RUNTIME_URL] : []),
-          ...(process.env.V0_DEV_APP_URL ? [process.env.V0_DEV_APP_URL] : []),
-          ...(process.env.V0_BUILD_URL ? [process.env.V0_BUILD_URL] : []),
-          ...(process.env.V0_SANDBOX_URL ? [process.env.V0_SANDBOX_URL] : []),
-        ]
-      : []),
-    ...(process.env.NODE_ENV === 'production'
-      ? [
-          ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
-          ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
-            ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
-            : []),
-        ]
-      : []),
-    ...extraTrustedOrigins,
+  trustedOrigins: (request) => [
+    ...staticTrustedOrigins,
+    ...developmentRequestOrigin(request),
   ],
   session: {
     expiresIn: 60 * 60 * 24 * 7,
