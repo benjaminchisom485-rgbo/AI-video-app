@@ -15,10 +15,19 @@ const extraTrustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? '')
   .map((origin) => origin.trim())
   .filter(Boolean)
 
+const PREVIEW_HOST_SUFFIXES = ['.v0.build', '.v0.app', '.vercel.run']
+
+// The v0 preview proxy forwards to the dev server with an internal Host
+// header, so the public preview origin only shows up in the browser's Origin
+// header. Wildcard patterns cover those v0-owned preview hosts in development.
+const previewOriginPatterns = PREVIEW_HOST_SUFFIXES.map((suffix) => `https://*${suffix}`)
+
 const staticTrustedOrigins = [
   ...(process.env.NODE_ENV === 'development'
     ? [
         'http://localhost:3000',
+        'http://127.0.0.1:3000',
+        ...previewOriginPatterns,
         ...(process.env.V0_RUNTIME_URL ? [process.env.V0_RUNTIME_URL] : []),
         ...(process.env.V0_DEV_APP_URL ? [process.env.V0_DEV_APP_URL] : []),
         ...(process.env.V0_BUILD_URL ? [process.env.V0_BUILD_URL] : []),
@@ -35,8 +44,6 @@ const staticTrustedOrigins = [
     : []),
   ...extraTrustedOrigins,
 ]
-
-const PREVIEW_HOST_SUFFIXES = ['.v0.build', '.v0.app', '.vercel.run']
 
 function firstHeaderValue(value: string | null) {
   return value?.split(',')[0]?.trim() || null
@@ -90,9 +97,20 @@ function developmentRequestOrigin(request?: Request) {
   return []
 }
 
+const staticBaseUrl = resolveBaseUrl()
+
+// In development there is no static public URL to configure, so let Better
+// Auth resolve the base URL per request from the allowed hosts instead of
+// leaving it unset. The preview wildcards also register as trusted origins.
+const developmentBaseUrl = {
+  allowedHosts: ['localhost:3000', '127.0.0.1:3000', ...PREVIEW_HOST_SUFFIXES.map((suffix) => `*${suffix}`)],
+  fallback: 'http://localhost:3000',
+}
+
 export const auth = betterAuth({
   database: pool,
-  baseURL: resolveBaseUrl(),
+  baseURL:
+    staticBaseUrl ?? (process.env.NODE_ENV === 'development' ? developmentBaseUrl : undefined),
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
