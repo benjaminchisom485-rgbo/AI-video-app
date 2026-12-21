@@ -3,11 +3,16 @@ import { and, count, desc, eq, gt, inArray, ne } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { paymentEvents, payments, subscriptions } from '@/lib/db/schema'
 import { getPlan } from '@/lib/plans'
-import {
-  getMonnifyTransactionStatus,
-  initializeMonnifyTransaction,
-  MonnifyError,
-} from '@/lib/monnify'
+
+export class PaymentError extends Error {
+  code: string
+
+  constructor(message: string, code = 'PAYMENT_ERROR') {
+    super(message)
+    this.name = 'PaymentError'
+    this.code = code
+  }
+}
 
 export type PaymentRow = typeof payments.$inferSelect
 export type SubscriptionRow = typeof subscriptions.$inferSelect
@@ -90,7 +95,7 @@ export async function createCheckout(input: {
   origin: string
 }) {
   const plan = getPlan(input.planId)
-  if (!plan) throw new MonnifyError('That plan does not exist.', 'UNKNOWN_PLAN')
+  if (!plan) throw new PaymentError('That plan does not exist.', 'UNKNOWN_PLAN')
 
   const id = randomUUID()
   const reference = generateReference()
@@ -108,43 +113,15 @@ export async function createCheckout(input: {
   })
   await logPaymentEvent(reference, 'created', 'checkout', { planId: plan.id, amount: plan.price })
 
-  try {
-    const initialized = await initializeMonnifyTransaction({
-      amount: plan.price,
-      reference,
-      customerName: input.customerName || 'Customer',
-      customerEmail: input.customerEmail,
-      description: `AI Video App - ${plan.name}`,
-      redirectUrl: `${input.origin}/payments/${encodeURIComponent(reference)}`,
-      metadata: { planId: plan.id, paymentReference: reference },
-    })
-
-    const [updated] = await db
-      .update(payments)
-      .set({
-        status: 'initialized',
-        providerTransactionReference: initialized.transactionReference || null,
-        checkoutUrl: initialized.checkoutUrl,
-        updatedAt: new Date(),
-      })
-      .where(eq(payments.id, id))
-      .returning()
-
-    await logPaymentEvent(reference, 'initialized', 'checkout', {
-      transactionReference: initialized.transactionReference || null,
-    })
-
-    return { payment: updated, checkoutUrl: initialized.checkoutUrl }
-  } catch (error) {
-    const message =
-      error instanceof MonnifyError ? error.message : 'Could not start your payment. Please try again.'
-    await db
-      .update(payments)
-      .set({ status: 'init_failed', failureReason: message.slice(0, 500), updatedAt: new Date() })
-      .where(eq(payments.id, id))
-    await logPaymentEvent(reference, 'init_failed', 'checkout', { message })
-    throw error
-  }
+  // No payment provider is wired up yet. The payment row is kept for the audit
+  // trail, then the checkout is marked failed so the user sees a clear message.
+  const message = 'Payments are temporarily unavailable. Please try again shortly.'
+  await db
+    .update(payments)
+    .set({ status: 'init_failed', failureReason: message, updatedAt: new Date() })
+    .where(eq(payments.id, id))
+  await logPaymentEvent(reference, 'init_failed', 'checkout', { message })
+  throw new PaymentError(message, 'PAYMENTS_NOT_CONFIGURED')
 }
 
 export async function getPaymentByReference(reference: string) {
@@ -302,81 +279,12 @@ export async function verifyPayment(
     .set({ lastCheckedAt: new Date(now), updatedAt: new Date(now) })
     .where(eq(payments.id, payment.id))
 
-  let provider
-  try {
-    provider = await getMonnifyTransactionStatus(transactionReference)
-  } catch (error) {
-    await logPaymentEvent(reference, 'verify_error', options.source, {
-      message: error instanceof Error ? error.message : 'Unknown verification error',
-    })
-    return { payment, verdict: 'error' }
-  }
-
-  if (provider.paymentReference && provider.paymentReference !== payment.reference) {
-    await logPaymentEvent(reference, 'reference_mismatch', options.source, {
-      providerPaymentReference: provider.paymentReference,
-    })
-    return { payment, verdict: 'reference_mismatch' }
-  }
-
-  const status = provider.paymentStatus
-
-  if (status === 'PAID' || status === 'OVERPAID') {
-    const expectedKobo = payment.amount * 100
-    const paidKobo = Math.round(provider.amountPaid * 100)
-
-    if (paidKobo < expectedKobo) {
-      if (payment.status !== 'amount_mismatch') {
-        const [updated] = await db
-          .update(payments)
-          .set({
-            status: 'amount_mismatch',
-            paidAmount: provider.amountPaid.toFixed(2),
-            paymentMethod: provider.paymentMethod,
-            failureReason: `Paid ${provider.amountPaid} but the plan costs ${payment.amount}.`,
-            verificationSource: options.source,
-            verifiedAt: new Date(),
-            updatedAt: new Date(),
-          })
-          .where(and(eq(payments.id, payment.id), ne(payments.status, 'paid')))
-          .returning()
-        await logPaymentEvent(reference, 'amount_mismatch', options.source, {
-          paid: provider.amountPaid,
-          expected: payment.amount,
-        })
-        return { payment: updated ?? payment, verdict: 'amount_mismatch' }
-      }
-      return { payment, verdict: 'amount_mismatch' }
-    }
-
-    const fulfilled = await fulfillPayment(payment, {
-      amountPaid: provider.amountPaid,
-      paymentMethod: provider.paymentMethod,
-      source: options.source,
-    })
-    return { payment: fulfilled ?? payment, verdict: 'paid' }
-  }
-
-  if (['FAILED', 'CANCELLED', 'EXPIRED', 'REVERSED'].includes(status)) {
-    const mapped = status === 'CANCELLED' ? 'cancelled' : status === 'EXPIRED' ? 'expired' : 'failed'
-    if (isOpenPaymentStatus(payment.status)) {
-      const [updated] = await db
-        .update(payments)
-        .set({
-          status: mapped,
-          failureReason: `Monnify reported this transaction as ${status.toLowerCase()}.`,
-          verificationSource: options.source,
-          verifiedAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(and(eq(payments.id, payment.id), inArray(payments.status, OPEN_STATUSES)))
-        .returning()
-      await logPaymentEvent(reference, 'provider_failed', options.source, { providerStatus: status })
-      return { payment: updated ?? payment, verdict: 'failed' }
-    }
-    return { payment, verdict: 'failed' }
-  }
-
+  // No gateway is wired up to confirm this transaction with, so it cannot be
+  // verified. The verdict stays 'pending' rather than 'error' so the payment
+  // status page does not show a failure for something that was never attempted.
+  await logPaymentEvent(reference, 'verify_skipped', options.source, {
+    message: 'No payment provider configured.',
+  })
   return { payment, verdict: 'pending' }
 }
 

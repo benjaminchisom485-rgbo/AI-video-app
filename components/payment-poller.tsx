@@ -112,12 +112,12 @@ export function PaymentPoller({
   }
 
   const note = timedOut
-    ? 'Still waiting? If you were debited, your pass will activate as soon as Monnify confirms it. You can close this page and check your dashboard later.'
+    ? 'Still waiting? If you were debited, your pass will activate as soon as your payment is confirmed. You can close this page and check your dashboard later.'
     : connectionIssue
       ? 'Connection hiccup. We are still trying to reach the server — you can also check again below.'
       : status === 'processing'
-        ? 'Confirming your payment with Monnify.'
-        : 'Waiting for Monnify to confirm your payment. This page updates on its own.'
+        ? 'Confirming your payment with the payment provider.'
+        : 'Waiting for your payment to be confirmed. This page updates on its own.'
 
   return (
     <>

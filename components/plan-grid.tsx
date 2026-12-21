@@ -41,7 +41,7 @@ export function PlanGrid({
       }
 
       if (window.self !== window.top) {
-        // Monnify's checkout cannot render inside the preview iframe, so open it in a new tab.
+        // Checkout pages cannot render inside the preview iframe, so open it in a new tab.
         const tab = window.open(data.checkoutUrl, '_blank')
         if (!tab) {
           setError('Your browser blocked the payment tab. Allow pop-ups for this site and try again.')
@@ -110,7 +110,7 @@ export function PlanGrid({
                 {busy ? (
                   <>
                     <span className="spinner" aria-hidden="true" />
-                    Opening Monnify…
+                    Opening checkout…
                   </>
                 ) : (
                   <>

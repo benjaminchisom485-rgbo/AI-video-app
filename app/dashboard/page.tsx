@@ -116,7 +116,7 @@ export default async function DashboardPage() {
                   </h2>
                   <p className="pass-expiry">
                     Choose a pass to unlock unlimited renders. Daily passes start at{' '}
-                    {formatNaira(2000)} and activate as soon as Monnify confirms your payment.
+                    {formatNaira(2000)} and activate as soon as your payment is confirmed.
                   </p>
                   <Link href="/plans" className="btn btn-primary">
                     Choose a pass

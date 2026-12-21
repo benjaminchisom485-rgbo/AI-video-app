@@ -23,8 +23,8 @@ export function AuthShell({ title, lede, children }: AuthShellProps) {
         <div className="auth-aside-copy">
           <h2>One pass. Every scene you can dream up.</h2>
           <p>
-            Daily, weekly, monthly and yearly passes, paid in naira with card or bank transfer
-            through Monnify. Pick one and keep rendering until it expires.
+            Daily, weekly, monthly and yearly passes, paid in naira with card or bank
+            transfer. Pick one and keep rendering until it expires.
           </p>
           <figure className="film-frame">
             <span className="film-sprocket" aria-hidden="true" />
@@ -50,7 +50,7 @@ export function AuthShell({ title, lede, children }: AuthShellProps) {
 
         <p className="auth-aside-note">
           <ShieldCheck size={15} aria-hidden="true" />
-          Payments secured by Monnify &middot; prices verified on our server
+          Payments processed on a secure provider page &middot; prices verified on our server
         </p>
       </aside>
 
