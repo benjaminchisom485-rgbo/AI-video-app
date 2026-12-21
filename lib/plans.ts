@@ -16,7 +16,7 @@ export const PLANS: readonly Plan[] = [
   {
     id: 'daily',
     name: 'Daily Pass',
-    price: 2000,
+    price: 1000,
     days: 1,
     summary: 'One day of unlimited renders.',
     note: 'Perfect for a single shoot day',
@@ -32,7 +32,7 @@ export const PLANS: readonly Plan[] = [
   {
     id: 'monthly',
     name: 'Monthly Pass',
-    price: 20000,
+    price: 15000,
     days: 30,
     summary: 'A full month of unlimited renders.',
     note: 'Best value for creators',
