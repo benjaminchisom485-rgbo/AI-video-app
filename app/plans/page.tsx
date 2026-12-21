@@ -9,7 +9,7 @@ import { getServerSession } from '@/lib/session'
 
 export const metadata: Metadata = {
   title: 'Passes',
-  description: 'Choose a Daily, Weekly, Monthly or Yearly pass and pay in naira through Monnify.',
+  description: 'Choose a Daily, Weekly, Monthly or Yearly pass and pay in naira.',
 }
 
 export default async function PlansPage({
@@ -37,7 +37,7 @@ export default async function PlansPage({
               <h1 className="page-title">Choose your pass</h1>
               <p className="page-lede">
                 Unlimited renders until your pass expires. Pay in naira with card or bank transfer
-                &mdash; checkout is handled on Monnify&apos;s secure page.
+                &mdash; checkout is handled on the payment provider&apos;s secure page.
               </p>
             </div>
           </div>
@@ -58,7 +58,7 @@ export default async function PlansPage({
 
             <p className="fine-print">
               Passes do not auto-renew. Prices are in Nigerian Naira (NGN). Your pass activates as
-              soon as Monnify confirms your payment, usually within seconds. Every payment is saved
+              soon as your payment is confirmed, usually within seconds. Every payment is saved
               with its reference in your dashboard.
             </p>
           </div>

@@ -23,11 +23,11 @@ const REFERENCE_PATTERN = /^AIV-[0-9A-F]{20}$/
 const FAILED_COPY: Record<string, { title: string; lede: string }> = {
   init_failed: {
     title: 'Checkout did not open',
-    lede: 'We could not start the Monnify checkout for this attempt, so you were not charged. Please try again in a moment.',
+    lede: 'We could not start the checkout for this attempt, so you were not charged. Please try again in a moment.',
   },
   failed: {
     title: 'Payment failed',
-    lede: 'Monnify reported this transaction as failed, so your pass was not activated. If your bank debited you, the reversal is usually automatic. You can safely start a new payment.',
+    lede: 'This payment did not go through, so your pass was not activated. If your bank debited you, the reversal is usually automatic. You can safely start a new payment.',
   },
   cancelled: {
     title: 'Payment cancelled',
@@ -39,7 +39,7 @@ const FAILED_COPY: Record<string, { title: string; lede: string }> = {
   },
   amount_mismatch: {
     title: 'Amount could not be verified',
-    lede: 'The amount Monnify confirmed does not match the price of this plan, so the pass was not activated. Keep this reference and do not pay again until this is resolved.',
+    lede: 'The confirmed amount does not match the price of this plan, so the pass was not activated. Keep this reference and do not pay again until this is resolved.',
   },
 }
 
@@ -116,8 +116,8 @@ export default async function PaymentPage({
                   ? `Your ${payment.planName} is active. Enjoy unlimited renders until it expires.`
                   : state === 'open'
                     ? payment.checkoutUrl
-                      ? `Finish checkout on Monnify's secure page. Your ${payment.planName} activates automatically once Monnify confirms the ${formatNaira(payment.amount)} payment.`
-                      : `We are waiting for Monnify to confirm the ${formatNaira(payment.amount)} payment for your ${payment.planName}.`
+                      ? `Finish checkout on the payment provider's secure page. Your ${payment.planName} activates automatically once the ${formatNaira(payment.amount)} payment is confirmed.`
+                      : `We are waiting for confirmation of the ${formatNaira(payment.amount)} payment for your ${payment.planName}.`
                     : (FAILED_COPY[payment.status]?.lede ??
                       'This payment was not completed, so no pass was activated.')}
               </p>

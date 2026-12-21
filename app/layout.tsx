@@ -24,7 +24,7 @@ const siteUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() || 'http://localhost:300
 
 const title = 'AI Video App — Type a scene. Get a film.'
 const description =
-  'Turn written scenes into finished videos with AI. Choose a Daily, Weekly, Monthly or Yearly pass and pay securely in naira with card or bank transfer through Monnify.'
+  'Turn written scenes into finished videos with AI. Choose a Daily, Weekly, Monthly or Yearly pass and pay securely in naira with card or bank transfer.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   },
   description,
   applicationName: 'AI Video App',
-  keywords: ['AI video generator', 'text to video', 'AI filmmaking', 'Nigeria', 'naira', 'Monnify'],
+  keywords: ['AI video generator', 'text to video', 'AI filmmaking', 'Nigeria', 'naira'],
   openGraph: {
     type: 'website',
     siteName: 'AI Video App',

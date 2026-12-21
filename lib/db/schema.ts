@@ -70,7 +70,7 @@ export const payments = pgTable(
     id: text('id').primaryKey(),
     userId: text('user_id').notNull(),
     reference: text('reference').notNull(),
-    provider: text('provider').notNull().default('monnify'),
+    provider: text('provider').notNull().default('none'),
     providerTransactionReference: text('provider_transaction_reference'),
     planId: text('plan_id').notNull(),
     planName: text('plan_name').notNull(),
@@ -128,7 +128,7 @@ export const webhookEvents = pgTable(
   'webhook_events',
   {
     id: bigserial('id', { mode: 'number' }).primaryKey(),
-    provider: text('provider').notNull().default('monnify'),
+    provider: text('provider').notNull().default('none'),
     eventType: text('event_type').notNull(),
     providerTransactionReference: text('provider_transaction_reference').notNull().default(''),
     paymentReference: text('payment_reference').notNull().default(''),

@@ -28,7 +28,7 @@ const steps = [
   {
     index: '02',
     title: 'Pick a pass',
-    text: 'Daily, weekly, monthly or yearly. One price in naira, paid by card or bank transfer through Monnify.',
+    text: 'Daily, weekly, monthly or yearly. One price in naira, paid securely by card or bank transfer.',
   },
   {
     index: '03',
@@ -40,13 +40,13 @@ const steps = [
 const trustItems = [
   {
     icon: ShieldCheck,
-    title: 'Secured by Monnify',
-    text: 'Checkout runs on Monnify\u2019s payment page. We never see or store your card details.',
+    title: 'Secure checkout',
+    text: 'Checkout runs on the payment provider\u2019s secure page. We never see or store your card details.',
   },
   {
     icon: BadgeCheck,
     title: 'Price checked before access',
-    text: 'Every payment is confirmed with Monnify on our server and matched to the exact naira price of your plan before a pass activates.',
+    text: 'Every payment is verified on our server and matched to the exact naira price of your plan before a pass activates.',
   },
   {
     icon: ReceiptText,
@@ -108,7 +108,7 @@ export default async function LandingPage() {
                   </span>
                   <span>
                     <Check size={14} aria-hidden="true" />
-                    Card &amp; bank transfer via Monnify
+                    Card &amp; bank transfer, securely handled
                   </span>
                 </p>
               </div>
