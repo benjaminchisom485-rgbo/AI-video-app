@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { CalendarClock } from 'lucide-react'
+import { CalendarClock, Landmark } from 'lucide-react'
 import { PlanGrid } from '@/components/plan-grid'
 import { SiteHeader } from '@/components/site-header'
 import { getSubscription } from '@/lib/payments'
@@ -56,10 +57,22 @@ export default async function PlansPage({
 
             <PlanGrid plans={PLANS} selectedPlanId={requestedPlan?.id ?? null} />
 
+            <p className="notice">
+              <Landmark size={16} aria-hidden="true" />
+              <span>
+                Prefer to pay directly from your bank app? Use our bank transfer option on the{' '}
+                <Link href="/pay-bank" className="history-row-link">
+                  bank transfer page
+                </Link>{' '}
+                and activation is confirmed on WhatsApp.
+              </span>
+            </p>
+
             <p className="fine-print">
               Passes do not auto-renew. Prices are in Nigerian Naira (NGN). Your pass activates as
               soon as your payment is confirmed, usually within seconds. Every payment is saved
-              with its reference in your dashboard.
+              with its reference in your dashboard. Bank transfer payments are confirmed manually
+              on WhatsApp after the transfer is received.
             </p>
           </div>
         </div>
