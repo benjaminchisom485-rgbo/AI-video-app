@@ -1313,6 +1313,19 @@ input {
   }
 }
 
+.dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.dash-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
 .pass-card {
   display: flex;
   flex-direction: column;
@@ -1387,6 +1400,14 @@ input {
 
 .pass-card .btn {
   margin-top: 4px;
+}
+
+.free-rent-card {
+  gap: 10px;
+}
+
+.free-rent-card .pass-plan {
+  font-size: 1.5rem;
 }
 
 .history-card {
@@ -1485,6 +1506,202 @@ input {
   color: var(--bone-dim);
   font-size: 0.95rem;
   line-height: 1.6;
+}
+
+/* ---------- Video studio ---------- */
+
+.studio-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.studio-sub {
+  margin-top: 4px;
+  color: var(--bone-dim);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.studio-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 22px 24px 26px;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.composer-label {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-dim);
+}
+
+.composer-input {
+  width: 100%;
+  resize: vertical;
+  min-height: 84px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--bone) 5%, transparent);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  color: var(--bone);
+  font: inherit;
+  font-size: 0.96rem;
+  line-height: 1.55;
+}
+
+.composer-input:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.composer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preset-chip {
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--bone-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.preset-chip:hover:not(:disabled) {
+  color: var(--bone);
+  border-color: var(--bone-dim);
+}
+
+.composer .btn {
+  align-self: flex-start;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.paywall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent);
+  border-radius: 16px;
+  color: var(--amber);
+}
+
+.paywall > div {
+  flex: 1 1 220px;
+}
+
+.paywall-title {
+  font-weight: 600;
+  color: var(--bone);
+}
+
+.paywall-text {
+  margin-top: 4px;
+  color: var(--bone-dim);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.video-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.video-item {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.video-frame {
+  position: relative;
+  flex: none;
+  width: 132px;
+  aspect-ratio: 9 / 16;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--bone) 6%, transparent);
+}
+
+.video-player {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.video-frame--pending {
+  display: grid;
+  place-items: center;
+  color: var(--bone-dim);
+}
+
+.video-play-overlay {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  color: var(--bone-dim);
+  cursor: pointer;
+}
+
+.video-download {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  right: 8px;
+  justify-content: center;
+  background: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+
+.video-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.video-prompt {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--bone);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* ---------- Plans page ---------- */

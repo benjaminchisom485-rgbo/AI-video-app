@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ArrowRight, ChevronRight, CreditCard } from 'lucide-react'
+import { ArrowRight, ChevronRight, CreditCard, Sparkles } from 'lucide-react'
 import { SiteHeader } from '@/components/site-header'
+import { VideoStudio } from '@/components/video-studio'
 import { getSubscription, listPaymentsForUser } from '@/lib/payments'
+import { getRenderEntitlement, listVideosForUser } from '@/lib/videos'
 import { formatDate, formatDateOnly, formatNaira, paymentStatusLabel } from '@/lib/plans'
 import { getServerSession } from '@/lib/session'
 
@@ -23,9 +25,11 @@ export default async function DashboardPage() {
   if (!session?.user) redirect('/sign-in')
 
   const user = session.user
-  const [subscription, history] = await Promise.all([
+  const [subscription, history, entitlement, videos] = await Promise.all([
     getSubscription(user.id),
     listPaymentsForUser(user.id),
+    getRenderEntitlement(user.id),
+    listVideosForUser(user.id),
   ])
 
   const now = new Date()
@@ -52,12 +56,13 @@ export default async function DashboardPage() {
           <div className="page-head">
             <div>
               <h1 className="page-title">Welcome back, {firstName}</h1>
-              <p className="page-lede">Your pass, your receipts and every payment in one place.</p>
+              <p className="page-lede">Render videos, manage your pass and review every payment.</p>
             </div>
           </div>
 
           <div className="dash-grid">
-            <section
+            <div className="dash-side">
+              <section
               className={`pass-card${active ? ' pass-card--active' : ''}`}
               aria-labelledby="pass-title"
             >
@@ -124,9 +129,36 @@ export default async function DashboardPage() {
                   </Link>
                 </>
               )}
-            </section>
+              </section>
 
-            <section className="history-card" aria-labelledby="history-title">
+              <section className="free-rent-card pass-card" aria-labelledby="free-tier-title">
+                <p className="pass-label">
+                  <Sparkles size={13} aria-hidden="true" /> Free tier
+                </p>
+                <h2 className="pass-plan" id="free-tier-title">
+                  {entitlement.hasActivePass ? 'Pass active' : `${entitlement.freeRemaining} free left`}
+                </h2>
+                <p className="pass-expiry">
+                  {entitlement.hasActivePass
+                    ? 'Your pass covers every render. Free videos are kept for accounts without a pass.'
+                    : 'Every new account gets 2 free videos, no payment details needed.'}
+                </p>
+              </section>
+            </div>
+
+            <div className="dash-main">
+              <VideoStudio
+                initialEntitlement={entitlement}
+                initialVideos={videos.map((video) => ({
+                  id: video.id,
+                  prompt: video.prompt,
+                  billingSource: video.billingSource,
+                  durationSeconds: video.durationSeconds,
+                  createdAt: video.createdAt.toISOString(),
+                }))}
+              />
+
+              <section className="history-card" aria-labelledby="history-title">
               <div className="history-head">
                 <h2 className="history-title" id="history-title">
                   Payment history
@@ -171,6 +203,7 @@ export default async function DashboardPage() {
                 </ul>
               )}
             </section>
+            </div>
           </div>
         </div>
       </main>

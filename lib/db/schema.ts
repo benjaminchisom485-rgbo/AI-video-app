@@ -146,3 +146,20 @@ export const webhookEvents = pgTable(
     ),
   ],
 )
+
+// Free tier: every account can render up to FREE_VIDEO_LIMIT videos before paying.
+export const FREE_VIDEO_LIMIT = 2
+
+export const videos = pgTable(
+  'videos',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    prompt: text('prompt').notNull(),
+    // 'free' while the account is on its free quota, 'pass' once paid renders exist.
+    billingSource: text('billing_source').notNull().default('free'),
+    durationSeconds: integer('duration_seconds').notNull().default(4),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('videos_user_created_idx').on(table.userId, table.createdAt)],
+)
