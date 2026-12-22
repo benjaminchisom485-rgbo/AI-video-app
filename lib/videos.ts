@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, gte } from 'drizzle-orm'
 import { db } from '@/lib/db'
+import { ensureVideosTable } from '@/lib/db/ensure-schema'
 import { FREE_VIDEO_LIMIT, videos } from '@/lib/db/schema'
 import { getSubscription, logPaymentEvent } from '@/lib/payments'
 
@@ -16,6 +17,7 @@ const RATE_LIMIT_WINDOW_MS = 60_000
 const RATE_LIMIT_MAX = 6
 
 export async function getRenderEntitlement(userId: string): Promise<RenderEntitlement> {
+  await ensureVideosTable()
   const [subscription, freeUsed] = await Promise.all([
     getSubscription(userId),
     countFreeVideos(userId),
@@ -42,6 +44,7 @@ async function countFreeVideos(userId: string) {
 }
 
 export async function listVideosForUser(userId: string, limit = 30) {
+  await ensureVideosTable()
   return db
     .select()
     .from(videos)
@@ -55,6 +58,7 @@ export async function createVideo(input: {
   prompt: string
   durationSeconds: number
 }) {
+  await ensureVideosTable()
   const entitlement = await getRenderEntitlement(input.userId)
   if (!entitlement.canRender) {
     return { video: null, reason: 'quota_exhausted' as const }
