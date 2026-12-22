@@ -28,7 +28,7 @@ export default async function SignUpPage({
       lede={
         requestedPlan
           ? `Almost there — create an account and we will take you straight to the ${requestedPlan.name}.`
-          : 'It takes less than a minute. Pick a pass whenever you are ready to render.'
+          : 'Create a free account and render 2 videos on us — no payment needed until you want unlimited.'
       }
     >
       <AuthForm mode="sign-up" nextPath={nextPath} />
