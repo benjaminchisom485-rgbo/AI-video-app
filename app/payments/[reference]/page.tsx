@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowRight, CircleAlert, CircleCheck, Clock } from 'lucide-react'
-import { PaymentPoller } from '@/components/payment-poller'
 import { SiteHeader } from '@/components/site-header'
 import {
   getPaymentForUser,
@@ -21,10 +20,6 @@ export const metadata: Metadata = {
 const REFERENCE_PATTERN = /^AIV-[0-9A-F]{20}$/
 
 const FAILED_COPY: Record<string, { title: string; lede: string }> = {
-  init_failed: {
-    title: 'Checkout did not open',
-    lede: 'We could not start the checkout for this attempt, so you were not charged. Please try again in a moment.',
-  },
   failed: {
     title: 'Payment failed',
     lede: 'This payment did not go through, so your pass was not activated. If your bank debited you, the reversal is usually automatic. You can safely start a new payment.',
@@ -37,19 +32,14 @@ const FAILED_COPY: Record<string, { title: string; lede: string }> = {
     title: 'Checkout expired',
     lede: 'This checkout expired before the payment was completed. Start a new payment to get your pass.',
   },
-  amount_mismatch: {
-    title: 'Amount could not be verified',
-    lede: 'The confirmed amount does not match the price of this plan, so the pass was not activated. Keep this reference and do not pay again until this is resolved.',
-  },
 }
 
 function methodLabel(method: string | null) {
   if (!method) return null
   const upper = method.toUpperCase()
   if (upper === 'CARD') return 'Card'
+  if (upper === 'BANK_TRANSFER') return 'Bank transfer'
   if (upper === 'ACCOUNT_TRANSFER') return 'Bank transfer'
-  if (upper === 'USSD') return 'USSD'
-  if (upper === 'ACCOUNT') return 'Bank account'
   const lower = method.replaceAll('_', ' ').toLowerCase()
   return lower.charAt(0).toUpperCase() + lower.slice(1)
 }
@@ -115,9 +105,7 @@ export default async function PaymentPage({
                 {state === 'paid'
                   ? `Your ${payment.planName} is active. Enjoy unlimited renders until it expires.`
                   : state === 'open'
-                    ? payment.checkoutUrl
-                      ? `Finish checkout on the payment provider's secure page. Your ${payment.planName} activates automatically once the ${formatNaira(payment.amount)} payment is confirmed.`
-                      : `We are waiting for confirmation of the ${formatNaira(payment.amount)} payment for your ${payment.planName}.`
+                    ? `Transfer ${formatNaira(payment.amount)} to the account shown in checkout. Your ${payment.planName} activates as soon as the transfer is confirmed.`
                     : (FAILED_COPY[payment.status]?.lede ??
                       'This payment was not completed, so no pass was activated.')}
               </p>
@@ -181,11 +169,12 @@ export default async function PaymentPage({
                 </div>
               </>
             ) : state === 'open' ? (
-              <PaymentPoller
-                reference={payment.reference}
-                status={payment.status}
-                checkoutUrl={payment.checkoutUrl}
-              />
+              <div className="pay-actions">
+                <Link href="/plans" className="btn btn-primary">
+                  Show transfer details
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
             ) : (
               <div className="pay-actions">
                 <Link href="/plans" className="btn btn-primary">

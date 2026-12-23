@@ -73,14 +73,12 @@ export function formatDateOnly(date: Date) {
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   pending: 'Starting checkout',
-  initialized: 'Awaiting payment',
-  processing: 'Confirming payment',
+  awaiting_transfer: 'Awaiting bank transfer',
+  confirming: 'Confirming transfer',
   paid: 'Paid',
   failed: 'Failed',
   cancelled: 'Cancelled',
   expired: 'Expired',
-  amount_mismatch: 'Amount mismatch',
-  init_failed: 'Checkout failed',
 }
 
 export function paymentStatusLabel(status: string) {

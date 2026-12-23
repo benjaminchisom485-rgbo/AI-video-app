@@ -2,7 +2,7 @@ import { headers } from 'next/headers'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { PLAN_IDS } from '@/lib/plans'
-import { countRecentPayments, createCheckout, getAppOrigin, PaymentError } from '@/lib/payments'
+import { countRecentPayments, createCheckout } from '@/lib/payments'
 
 export const runtime = 'nodejs'
 
@@ -35,36 +35,22 @@ export async function POST(req: Request) {
       )
     }
 
-    await createCheckout({
+    const result = await createCheckout({
       userId: session.user.id,
       customerName: session.user.name,
       customerEmail: session.user.email,
       planId: parsed.data.planId,
-      origin: getAppOrigin(req),
     })
 
     return Response.json(
-      { error: 'Payments are temporarily unavailable. Please try again shortly.' },
-      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      { reference: result.reference },
+      { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {
-    if (error instanceof PaymentError) {
-      if (error.code === 'PAYMENTS_NOT_CONFIGURED') {
-        console.error('Payments are not usable with the current configuration:', error.code)
-        return Response.json(
-          { error: 'Payments are temporarily unavailable. Please try again shortly.' },
-          { status: 503 },
-        )
-      }
-      if (error.code === 'UNKNOWN_PLAN') {
-        return Response.json({ error: 'Choose a valid plan.' }, { status: 400 })
-      }
-      return Response.json({ error: error.message }, { status: 502 })
-    }
     console.error('Payment initialization failed:', error)
     return Response.json(
-      { error: 'Could not start your payment. Please try again.' },
-      { status: 500 },
+      { error: error instanceof Error && error.message === 'That plan does not exist.' ? 'Choose a valid plan.' : 'Could not start your payment. Please try again.' },
+      { status: error instanceof Error && error.message === 'That plan does not exist.' ? 400 : 500 },
     )
   }
 }

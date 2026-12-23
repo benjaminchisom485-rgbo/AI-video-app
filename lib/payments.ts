@@ -4,16 +4,6 @@ import { db } from '@/lib/db'
 import { paymentEvents, payments, subscriptions } from '@/lib/db/schema'
 import { getPlan } from '@/lib/plans'
 
-export class PaymentError extends Error {
-  code: string
-
-  constructor(message: string, code = 'PAYMENT_ERROR') {
-    super(message)
-    this.name = 'PaymentError'
-    this.code = code
-  }
-}
-
 export type PaymentRow = typeof payments.$inferSelect
 export type SubscriptionRow = typeof subscriptions.$inferSelect
 export type VerificationSource = 'checkout' | 'callback' | 'poll' | 'webhook' | 'system'
@@ -27,8 +17,13 @@ export type VerificationVerdict =
   | 'unverified'
   | 'error'
 
-const OPEN_STATUSES = ['pending', 'initialized', 'processing']
-const TERMINAL_FAILURE_STATUSES = ['failed', 'cancelled', 'expired', 'amount_mismatch', 'init_failed']
+export const BANK_ACCOUNT_NUMBER = '8034051759'
+export const BANK_ACCOUNT_NAME = 'Benjamin Chukwuniwke'
+export const BANK_NAME = 'OPay Digital Services'
+export const OWNER_WHATSAPP = '2348034051759'
+
+const OPEN_STATUSES = ['pending', 'awaiting_transfer', 'confirming']
+const TERMINAL_FAILURE_STATUSES = ['failed', 'cancelled', 'expired']
 const VERIFY_THROTTLE_MS = 4000
 
 export function isOpenPaymentStatus(status: string) {
@@ -92,10 +87,9 @@ export async function createCheckout(input: {
   customerName: string
   customerEmail: string
   planId: string
-  origin: string
 }) {
   const plan = getPlan(input.planId)
-  if (!plan) throw new PaymentError('That plan does not exist.', 'UNKNOWN_PLAN')
+  if (!plan) throw new Error('That plan does not exist.')
 
   const id = randomUUID()
   const reference = generateReference()
@@ -108,20 +102,13 @@ export async function createCheckout(input: {
     planName: plan.name,
     amount: plan.price,
     currency: 'NGN',
-    status: 'pending',
+    status: 'awaiting_transfer',
     customerEmail: input.customerEmail,
   })
   await logPaymentEvent(reference, 'created', 'checkout', { planId: plan.id, amount: plan.price })
 
-  // No payment provider is wired up yet. The payment row is kept for the audit
-  // trail, then the checkout is marked failed so the user sees a clear message.
-  const message = 'Payments are temporarily unavailable. Please try again shortly.'
-  await db
-    .update(payments)
-    .set({ status: 'init_failed', failureReason: message, updatedAt: new Date() })
-    .where(eq(payments.id, id))
-  await logPaymentEvent(reference, 'init_failed', 'checkout', { message })
-  throw new PaymentError(message, 'PAYMENTS_NOT_CONFIGURED')
+  const [payment] = await db.select().from(payments).where(eq(payments.id, id)).limit(1)
+  return { payment, reference }
 }
 
 export async function getPaymentByReference(reference: string) {
@@ -156,19 +143,32 @@ export async function listPaymentsForUser(userId: string, limit = 25) {
     .limit(limit)
 }
 
-export async function attachProviderReference(payment: PaymentRow, transactionReference: string) {
-  if (!transactionReference || payment.providerTransactionReference) return payment
-  const [updated] = await db
-    .update(payments)
-    .set({ providerTransactionReference: transactionReference, updatedAt: new Date() })
-    .where(and(eq(payments.id, payment.id), ne(payments.status, 'paid')))
-    .returning()
-  return updated ?? payment
+// Called from the server after the owner confirms a transfer on WhatsApp.
+// SenderName is what the buyer typed on the payment screen; the owner matches
+// it against the incoming bank alert before calling this.
+export async function confirmBankTransfer(input: {
+  reference: string
+  senderName: string
+  source?: VerificationSource
+}) {
+  const payment = await getPaymentByReference(input.reference)
+  if (!payment) return { payment: null, verdict: 'unverified' as const }
+  if (payment.status === 'paid') return { payment, verdict: 'paid' as const }
+
+  const plan = getPlan(payment.planId)
+  if (!plan) return { payment, verdict: 'error' as const }
+
+  return fulfillPayment(payment, {
+    amountPaid: payment.amount,
+    paymentMethod: 'BANK_TRANSFER',
+    senderName: input.senderName,
+    source: input.source ?? 'system',
+  }).then((updated) => ({ payment: updated, verdict: 'paid' as const }))
 }
 
 async function fulfillPayment(
   payment: PaymentRow,
-  info: { amountPaid: number; paymentMethod: string | null; source: VerificationSource },
+  info: { amountPaid: number; paymentMethod: string | null; senderName?: string; source: VerificationSource },
 ): Promise<PaymentRow | null> {
   const plan = getPlan(payment.planId)
   if (!plan) throw new Error(`Unknown plan on payment ${payment.reference}`)
@@ -223,7 +223,7 @@ async function fulfillPayment(
         paymentMethod: info.paymentMethod,
         verificationSource: info.source,
         verifiedAt: now,
-        failureReason: null,
+        failureReason: info.senderName ? `Sender: ${info.senderName}` : null,
         updatedAt: now,
       })
       .where(eq(payments.id, locked.id))
@@ -238,6 +238,7 @@ async function fulfillPayment(
         days: plan.days,
         expiresAt: expiresAt.toISOString(),
         amountPaid: info.amountPaid,
+        senderName: info.senderName ?? null,
         extendedExisting: isActive,
       },
     })
@@ -247,10 +248,7 @@ async function fulfillPayment(
 }
 
 function pendingVerdictFor(status: string): VerificationVerdict {
-  if (status === 'amount_mismatch') return 'amount_mismatch'
-  if (status === 'failed' || status === 'cancelled' || status === 'expired' || status === 'init_failed') {
-    return 'failed'
-  }
+  if (status === 'failed' || status === 'cancelled' || status === 'expired') return 'failed'
   return 'pending'
 }
 
@@ -261,9 +259,6 @@ export async function verifyPayment(
   const payment = await getPaymentByReference(reference)
   if (!payment) return { payment: null, verdict: 'unverified' }
   if (payment.status === 'paid') return { payment, verdict: 'paid' }
-
-  const transactionReference = payment.providerTransactionReference
-  if (!transactionReference) return { payment, verdict: 'unverified' }
 
   const now = Date.now()
   if (
@@ -279,13 +274,9 @@ export async function verifyPayment(
     .set({ lastCheckedAt: new Date(now), updatedAt: new Date(now) })
     .where(eq(payments.id, payment.id))
 
-  // No gateway is wired up to confirm this transaction with, so it cannot be
-  // verified. The verdict stays 'pending' rather than 'error' so the payment
-  // status page does not show a failure for something that was never attempted.
-  await logPaymentEvent(reference, 'verify_skipped', options.source, {
-    message: 'No payment provider configured.',
-  })
-  return { payment, verdict: 'pending' }
+  // Bank transfers are confirmed manually by the owner, so there is no
+  // automatic provider to ask; the payment stays open until then.
+  return { payment, verdict: pendingVerdictFor(payment.status) }
 }
 
 export async function markPaymentFailed(
@@ -308,4 +299,14 @@ export async function markPaymentFailed(
 
   await logPaymentEvent(reference, 'marked_failed', source, { status, reason })
   return updated ?? null
+}
+
+export async function attachProviderReference(payment: PaymentRow, transactionReference: string) {
+  if (!transactionReference || payment.providerTransactionReference) return payment
+  const [updated] = await db
+    .update(payments)
+    .set({ providerTransactionReference: transactionReference, updatedAt: new Date() })
+    .where(and(eq(payments.id, payment.id), ne(payments.status, 'paid')))
+    .returning()
+  return updated ?? payment
 }
