@@ -21,6 +21,10 @@ export function ensureVideosTable() {
     await db.execute(
       sql`CREATE INDEX IF NOT EXISTS videos_user_created_idx ON videos (user_id, created_at)`,
     )
+    await db.execute(
+      sql`ALTER TABLE videos ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'rendering'`,
+    )
+    await db.execute(sql`ALTER TABLE videos ADD COLUMN IF NOT EXISTS file_data text`)
   })().catch((error) => {
     ensured = null
     throw error

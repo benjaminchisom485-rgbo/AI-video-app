@@ -53,11 +53,7 @@ export async function listVideosForUser(userId: string, limit = 30) {
     .limit(limit)
 }
 
-export async function createVideo(input: {
-  userId: string
-  prompt: string
-  durationSeconds: number
-}) {
+export async function createVideo(input: { userId: string; prompt: string }) {
   await ensureVideosTable()
   const entitlement = await getRenderEntitlement(input.userId)
   if (!entitlement.canRender) {
@@ -85,7 +81,7 @@ export async function createVideo(input: {
       userId: input.userId,
       prompt: input.prompt,
       billingSource,
-      durationSeconds: input.durationSeconds,
+      status: 'rendering',
     })
     .returning()
 

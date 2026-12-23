@@ -1,13 +1,14 @@
 import { headers } from 'next/headers'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
+import { generateAiVideo, VideoApiError } from '@/lib/ai-video'
 import { createVideo, getRenderEntitlement, listVideosForUser } from '@/lib/videos'
 
 export const runtime = 'nodejs'
+export const maxDuration = 300
 
 const bodySchema = z.object({
   prompt: z.string().trim().min(3, 'Describe your scene in a few words.').max(600),
-  durationSeconds: z.number().int().min(2).max(8).catch(4),
 })
 
 function serializeVideo(video: {
@@ -15,6 +16,8 @@ function serializeVideo(video: {
   prompt: string
   billingSource: string
   durationSeconds: number
+  status: string
+  fileData: string | null
   createdAt: Date
 }) {
   return {
@@ -22,6 +25,8 @@ function serializeVideo(video: {
     prompt: video.prompt,
     billingSource: video.billingSource,
     durationSeconds: video.durationSeconds,
+    status: video.status,
+    fileData: video.fileData,
     createdAt: video.createdAt,
   }
 }
@@ -64,7 +69,6 @@ export async function POST(req: Request) {
   const result = await createVideo({
     userId: session.user.id,
     prompt: parsed.data.prompt,
-    durationSeconds: parsed.data.durationSeconds,
   })
 
   if (result.reason === 'quota_exhausted') {
@@ -83,10 +87,35 @@ export async function POST(req: Request) {
     return Response.json({ error: 'Could not start your render. Please try again.' }, { status: 500 })
   }
 
-  const entitlement = await getRenderEntitlement(session.user.id)
+  try {
+    await generateAiVideo({
+      videoId: result.video.id,
+      userId: session.user.id,
+      prompt: parsed.data.prompt,
+    })
+  } catch (error) {
+    const message =
+      error instanceof VideoApiError
+        ? error.message
+        : 'The AI render did not finish. Your free video was not used — please try again.'
+    return Response.json(
+      { error: message },
+      { status: error instanceof VideoApiError && error.code === 'NOT_CONFIGURED' ? 503 : 502 },
+    )
+  }
+
+  const [entitlement, videos] = await Promise.all([
+    getRenderEntitlement(session.user.id),
+    listVideosForUser(session.user.id, 5),
+  ])
+
+  const fresh = videos.find((video) => video.id === result.video!.id) ?? null
 
   return Response.json(
-    { video: serializeVideo(result.video), entitlement },
+    {
+      video: fresh ? serializeVideo(fresh) : null,
+      entitlement,
+    },
     { headers: { 'Cache-Control': 'no-store' } },
   )
 }

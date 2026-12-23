@@ -159,6 +159,10 @@ export const videos = pgTable(
     // 'free' while the account is on its free quota, 'pass' once paid renders exist.
     billingSource: text('billing_source').notNull().default('free'),
     durationSeconds: integer('duration_seconds').notNull().default(4),
+    // 'rendering' while the AI works, 'ready' once the video exists, 'failed' if it errored.
+    status: text('status').notNull().default('rendering'),
+    // Base64-encoded webm/mp4 bytes of the finished render.
+    fileData: text('file_data'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('videos_user_created_idx').on(table.userId, table.createdAt)],

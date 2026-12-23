@@ -154,6 +154,8 @@ export default async function DashboardPage() {
                   prompt: video.prompt,
                   billingSource: video.billingSource,
                   durationSeconds: video.durationSeconds,
+                  status: video.status,
+                  fileData: video.fileData,
                   createdAt: video.createdAt.toISOString(),
                 }))}
               />
