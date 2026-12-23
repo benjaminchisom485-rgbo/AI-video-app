@@ -8,6 +8,7 @@ import { getSubscription, listPaymentsForUser } from '@/lib/payments'
 import { getRenderEntitlement, listVideosForUser } from '@/lib/videos'
 import { formatDate, formatDateOnly, formatNaira, paymentStatusLabel } from '@/lib/plans'
 import { getServerSession } from '@/lib/session'
+import { isOwner } from '@/lib/owner'
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -25,6 +26,7 @@ export default async function DashboardPage() {
   if (!session?.user) redirect('/sign-in')
 
   const user = session.user
+  const owner = isOwner(user.email)
   const [subscription, history, entitlement, videos] = await Promise.all([
     getSubscription(user.id),
     listPaymentsForUser(user.id),
@@ -58,6 +60,12 @@ export default async function DashboardPage() {
               <h1 className="page-title">Welcome back, {firstName}</h1>
               <p className="page-lede">Render videos, manage your pass and review every payment.</p>
             </div>
+            {owner ? (
+              <Link href="/approvals" className="btn btn-ghost">
+                Payment approvals
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            ) : null}
           </div>
 
           <div className="dash-grid">

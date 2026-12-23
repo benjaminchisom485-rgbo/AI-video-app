@@ -22,7 +22,7 @@ export const BANK_ACCOUNT_NAME = 'Benjamin Chukwuniwke'
 export const BANK_NAME = 'OPay Digital Services'
 export const OWNER_WHATSAPP = '2348034051759'
 
-const OPEN_STATUSES = ['pending', 'awaiting_transfer', 'confirming']
+export const OPEN_STATUSES = ['pending', 'awaiting_transfer', 'confirming']
 const TERMINAL_FAILURE_STATUSES = ['failed', 'cancelled', 'expired']
 const VERIFY_THROTTLE_MS = 4000
 

@@ -1849,6 +1849,29 @@ input {
   margin-top: 2px;
 }
 
+.approvals-list {
+  padding: 8px 0;
+}
+
+.approvals-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 16px 24px;
+}
+
+.approvals-row + .approvals-row {
+  border-top: 1px solid var(--line);
+}
+
+.approvals-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
 /* ---------- Plans page ---------- */
 
 .plans-layout {
