@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { CalendarClock, Landmark } from 'lucide-react'
+import { CalendarClock } from 'lucide-react'
 import { PlanGrid } from '@/components/plan-grid'
 import { SiteHeader } from '@/components/site-header'
 import { getSubscription } from '@/lib/payments'
@@ -37,8 +36,8 @@ export default async function PlansPage({
             <div>
               <h1 className="page-title">Choose your pass</h1>
               <p className="page-lede">
-                Unlimited renders until your pass expires. Pay in naira with card or bank transfer
-                &mdash; checkout is handled on the payment provider&apos;s secure page.
+                Unlimited renders until your pass expires. Pay in naira by bank transfer &mdash;
+                checkout happens right here in the app.
               </p>
             </div>
           </div>
@@ -57,22 +56,10 @@ export default async function PlansPage({
 
             <PlanGrid plans={PLANS} selectedPlanId={requestedPlan?.id ?? null} />
 
-            <p className="notice">
-              <Landmark size={16} aria-hidden="true" />
-              <span>
-                Prefer to pay directly from your bank app? Use our bank transfer option on the{' '}
-                <Link href="/pay-bank" className="history-row-link">
-                  bank transfer page
-                </Link>{' '}
-                and activation is confirmed on WhatsApp.
-              </span>
-            </p>
-
             <p className="fine-print">
               Passes do not auto-renew. Prices are in Nigerian Naira (NGN). Your pass activates as
-              soon as your payment is confirmed, usually within seconds. Every payment is saved
-              with its reference in your dashboard. Bank transfer payments are confirmed manually
-              on WhatsApp after the transfer is received.
+              soon as your transfer is confirmed. Every payment is saved with its reference in your
+              dashboard.
             </p>
           </div>
         </div>
