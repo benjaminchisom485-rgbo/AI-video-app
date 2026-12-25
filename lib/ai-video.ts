@@ -76,6 +76,7 @@ async function fetchRemoteVideo(url: string): Promise<string> {
 async function requestRender(
   token: string,
   prompt: string,
+  parameters: Record<string, number>,
 ): Promise<{ dataUri: string }> {
   let lastError: VideoApiError = new VideoApiError(
     'The AI video service could not render this scene.',
@@ -94,7 +95,7 @@ async function requestRender(
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ inputs: prompt }),
+          body: JSON.stringify({ inputs: prompt, parameters }),
           cache: 'no-store',
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         })
@@ -190,11 +191,19 @@ export async function generateAiVideo(input: {
   videoId: string
   userId: string
   prompt: string
+  durationSeconds: number
+  stylePrompt: string
 }) {
   let result: { dataUri: string }
   try {
     const token = getToken()
-    result = await requestRender(token, input.prompt)
+    // Fewer frames keeps renders noticeably faster; the model generates
+    // 8 fps clips, so 8 * duration frames covers the requested length.
+    const promptWithStyle = `${input.prompt}, ${input.stylePrompt}, ${input.durationSeconds} second video`
+    result = await requestRender(token, promptWithStyle, {
+      num_frames: Math.min(input.durationSeconds * 8, 32),
+      num_inference_steps: 25,
+    })
   } catch (error) {
     if (error instanceof VideoApiError) {
       await db.update(videos).set({ status: 'failed' }).where(eq(videos.id, input.videoId))

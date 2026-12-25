@@ -16,6 +16,22 @@ export type RenderEntitlement = {
 const RATE_LIMIT_WINDOW_MS = 60_000
 const RATE_LIMIT_MAX = 6
 
+export const VIDEO_STYLES = {
+  cinematic: 'cinematic film look, dramatic lighting, shallow depth of field',
+  anime: 'anime style, vibrant colors, detailed animation',
+  realistic: 'photorealistic, natural lighting, handheld camera feel',
+  retro: 'retro 80s VHS aesthetic, film grain, analog colors',
+  dreamy: 'dreamy soft focus, ethereal glow, pastel palette',
+} as const
+
+export type VideoStyle = keyof typeof VIDEO_STYLES
+
+export const VIDEO_DURATIONS = [2, 3, 4, 6] as const
+
+export function isValidStyle(value: string): value is VideoStyle {
+  return value in VIDEO_STYLES
+}
+
 export async function getRenderEntitlement(userId: string): Promise<RenderEntitlement> {
   await ensureVideosTable()
   const [subscription, freeUsed] = await Promise.all([
@@ -53,7 +69,12 @@ export async function listVideosForUser(userId: string, limit = 30) {
     .limit(limit)
 }
 
-export async function createVideo(input: { userId: string; prompt: string }) {
+export async function createVideo(input: {
+  userId: string
+  prompt: string
+  durationSeconds: number
+  style: VideoStyle
+}) {
   await ensureVideosTable()
   const entitlement = await getRenderEntitlement(input.userId)
   if (!entitlement.canRender) {
@@ -81,6 +102,8 @@ export async function createVideo(input: { userId: string; prompt: string }) {
       userId: input.userId,
       prompt: input.prompt,
       billingSource,
+      durationSeconds: input.durationSeconds,
+      style: input.style,
       status: 'rendering',
     })
     .returning()

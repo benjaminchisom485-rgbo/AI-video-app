@@ -25,6 +25,9 @@ export function ensureVideosTable() {
       sql`ALTER TABLE videos ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'rendering'`,
     )
     await db.execute(sql`ALTER TABLE videos ADD COLUMN IF NOT EXISTS file_data text`)
+    await db.execute(
+      sql`ALTER TABLE videos ADD COLUMN IF NOT EXISTS style text NOT NULL DEFAULT 'cinematic'`,
+    )
   })().catch((error) => {
     ensured = null
     throw error

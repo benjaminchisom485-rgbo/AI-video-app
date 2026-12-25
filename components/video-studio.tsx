@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Clapperboard, CircleAlert, Download, Film, Loader2, Sparkles } from 'lucide-react'
+import { Clapperboard, CircleAlert, Download, Film, Loader2, Sparkles, Wand2 } from 'lucide-react'
 
 export type Entitlement = {
   canRender: boolean
@@ -14,6 +14,7 @@ export type VideoItem = {
   prompt: string
   billingSource: string
   durationSeconds: number
+  style: string
   status: string
   fileData: string | null
   createdAt: string
@@ -33,6 +34,29 @@ const SCENE_PRESETS = [
   'Slow dolly through a rainy Lagos street, amber streetlights reflecting',
 ]
 
+const STYLES: { id: string; label: string }[] = [
+  { id: 'cinematic', label: 'Cinematic' },
+  { id: 'realistic', label: 'Realistic' },
+  { id: 'anime', label: 'Anime' },
+  { id: 'retro', label: 'Retro VHS' },
+  { id: 'dreamy', label: 'Dreamy' },
+]
+
+const DURATIONS = [
+  { seconds: 2, label: '2s', hint: 'Fastest' },
+  { seconds: 3, label: '3s', hint: 'Quick' },
+  { seconds: 4, label: '4s', hint: 'Balanced' },
+  { seconds: 6, label: '6s', hint: 'Longest' },
+]
+
+const STYLE_EMOJI: Record<string, string> = {
+  cinematic: '🎬',
+  realistic: '📷',
+  anime: '🌸',
+  retro: '📺',
+  dreamy: '☁️',
+}
+
 export function VideoStudio({
   initialEntitlement,
   initialVideos,
@@ -43,31 +67,43 @@ export function VideoStudio({
   const [entitlement, setEntitlement] = useState(initialEntitlement)
   const [videos, setVideos] = useState(initialVideos)
   const [prompt, setPrompt] = useState('')
+  const [style, setStyle] = useState('cinematic')
+  const [durationSeconds, setDurationSeconds] = useState(2)
   const [rendering, setRendering] = useState(false)
   const [renderStage, setRenderStage] = useState('')
+  const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
-  // Long AI renders can outlive one fetch attempt; keep trying until done.
-  async function renderWithRetry(scene: string): Promise<StudioResponse | null> {
+  useEffect(() => {
+    if (!rendering) return
+    const started = Date.now()
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000)
+    return () => window.clearInterval(timer)
+  }, [rendering])
+
+  async function renderWithRetry(scene: string, duration: number, chosenStyle: string) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const response = await fetch('/api/videos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: scene }),
+          body: JSON.stringify({ prompt: scene, durationSeconds: duration, style: chosenStyle }),
           signal: AbortSignal.timeout(540_000),
         })
         const data = (await response.json().catch(() => null)) as StudioResponse | null
         if (response.ok) return data
-        // Model loading and busy states are worth a retry; config/quota errors are not.
-        if (response.status === 503 || (data?.error ?? '').includes('busy') || (data?.error ?? '').includes('loading')) {
-          setRenderStage(attempt < 2 ? 'The AI model is warming up — still trying…' : renderStage)
+        const message = data?.error ?? ''
+        if (response.status === 503 || message.includes('busy') || message.includes('loading')) {
+          setRenderStage('The AI model is warming up — still trying…')
           continue
         }
-        throw new Error(data?.error || 'The render did not finish. Please try again.')
+        throw new Error(message || 'The render did not finish. Please try again.')
       } catch (fetchError) {
-        if (fetchError instanceof Error && fetchError.message !== 'The render did not finish. Please try again.') {
-          if (attempt === 2) throw fetchError
+        if (
+          fetchError instanceof Error &&
+          fetchError.message !== 'The render did not finish. Please try again.' &&
+          attempt < 2
+        ) {
           continue
         }
         throw fetchError
@@ -85,10 +121,11 @@ export function VideoStudio({
 
     setError(null)
     setRendering(true)
+    setElapsed(0)
     setRenderStage('Sending your scene to the AI…')
 
     try {
-      const data = await renderWithRetry(scene)
+      const data = await renderWithRetry(scene, durationSeconds, style)
 
       if (!data?.video || data.video.status !== 'ready' || !data.video.fileData) {
         setError(data?.error || 'The render did not finish. Please try again.')
@@ -97,7 +134,10 @@ export function VideoStudio({
 
       if (data.entitlement) setEntitlement(data.entitlement)
       if (data.video) {
-        setVideos((current) => [data.video as VideoItem, ...current.filter((v) => v.id !== data.video!.id)])
+        setVideos((current) => [
+          data.video as VideoItem,
+          ...current.filter((item) => item.id !== data.video!.id),
+        ])
       }
       setPrompt('')
     } catch (renderError) {
@@ -114,13 +154,15 @@ export function VideoStudio({
 
   const freeLeft = entitlement.hasActivePass ? null : entitlement.freeRemaining
   const blocked = !entitlement.canRender
+  const activeStyle = STYLES.find((item) => item.id === style)
 
   return (
-    <section className="studio-card" aria-labelledby="studio-title">
-      <div className="history-head">
+    <section className="studio-card studio-card--hero" aria-labelledby="studio-title">
+      <div className="studio-hero-glow" aria-hidden="true" />
+      <div className="history-head studio-head">
         <div>
-          <h2 className="history-title" id="studio-title">
-            <Sparkles size={17} aria-hidden="true" /> Video studio
+          <h2 className="history-title studio-title" id="studio-title">
+            <Sparkles size={18} aria-hidden="true" /> Video studio
           </h2>
           <p className="studio-sub">
             {entitlement.hasActivePass
@@ -130,6 +172,9 @@ export function VideoStudio({
                 : 'Free videos used up — pick a pass to keep rendering.'}
           </p>
         </div>
+        <span className="studio-badge">
+          <Wand2 size={13} aria-hidden="true" /> AI powered
+        </span>
       </div>
 
       <div className="studio-body">
@@ -174,28 +219,78 @@ export function VideoStudio({
                 </button>
               ))}
             </div>
+
+            <div className="option-row">
+              <span className="composer-label">Type of video</span>
+              <div className="option-chips" role="radiogroup" aria-label="Type of video">
+                {STYLES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={style === item.id}
+                    className={`option-chip${style === item.id ? ' option-chip--active' : ''}`}
+                    onClick={() => setStyle(item.id)}
+                    disabled={rendering}
+                  >
+                    <span aria-hidden="true">{STYLE_EMOJI[item.id]}</span> {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="option-row">
+              <span className="composer-label">Duration</span>
+              <div className="option-chips" role="radiogroup" aria-label="Video duration">
+                {DURATIONS.map((item) => (
+                  <button
+                    key={item.seconds}
+                    type="button"
+                    role="radio"
+                    aria-checked={durationSeconds === item.seconds}
+                    className={`option-chip${durationSeconds === item.seconds ? ' option-chip--active' : ''}`}
+                    onClick={() => setDurationSeconds(item.seconds)}
+                    disabled={rendering}
+                  >
+                    {item.label}
+                    <span className="option-hint">{item.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {error ? (
               <p className="form-error" role="alert">
                 <CircleAlert size={15} aria-hidden="true" /> {error}
               </p>
             ) : null}
+
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-primary btn-block studio-render-btn"
               onClick={() => void handleRender()}
               disabled={rendering}
               aria-busy={rendering}
             >
               {rendering ? (
                 <>
-                  <Loader2 size={16} className="spin" aria-hidden="true" /> {renderStage || 'Rendering…'}
+                  <Loader2 size={16} className="spin" aria-hidden="true" />
+                  <span className="studio-progress-copy">
+                    {renderStage || 'Rendering…'}
+                    <span className="studio-timer">{elapsed}s elapsed</span>
+                  </span>
                 </>
               ) : (
                 <>
-                  <Clapperboard size={16} aria-hidden="true" /> Render video with AI
+                  <Clapperboard size={16} aria-hidden="true" />
+                  Render {durationSeconds}s {activeStyle?.label.toLowerCase() ?? ''} video with AI
                 </>
               )}
             </button>
+            <p className="studio-hint">
+              Tip: 2–3 second clips render fastest. Longer scenes and detailed prompts take more
+              time.
+            </p>
           </div>
         )}
 
@@ -237,6 +332,10 @@ export function VideoStudio({
                       dateStyle: 'medium',
                       timeStyle: 'short',
                     })}
+                    {' · '}
+                    {video.durationSeconds}s
+                    {' · '}
+                    {STYLES.find((item) => item.id === video.style)?.label ?? video.style}
                     {' · '}
                     {video.billingSource === 'free' ? 'Free render' : 'Pass render'}
                   </span>

@@ -2,13 +2,29 @@ import { headers } from 'next/headers'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { generateAiVideo, VideoApiError } from '@/lib/ai-video'
-import { createVideo, getRenderEntitlement, listVideosForUser } from '@/lib/videos'
+import {
+  createVideo,
+  getRenderEntitlement,
+  isValidStyle,
+  listVideosForUser,
+  VIDEO_DURATIONS,
+  VIDEO_STYLES,
+} from '@/lib/videos'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
 
 const bodySchema = z.object({
   prompt: z.string().trim().min(3, 'Describe your scene in a few words.').max(600),
+  durationSeconds: z
+    .number()
+    .int()
+    .refine((value) => (VIDEO_DURATIONS as readonly number[]).includes(value), 'Pick a valid length.')
+    .catch(4),
+  style: z
+    .string()
+    .refine((value) => isValidStyle(value), 'Pick a valid style.')
+    .catch('cinematic'),
 })
 
 function serializeVideo(video: {
@@ -16,6 +32,7 @@ function serializeVideo(video: {
   prompt: string
   billingSource: string
   durationSeconds: number
+  style: string
   status: string
   fileData: string | null
   createdAt: Date
@@ -25,6 +42,7 @@ function serializeVideo(video: {
     prompt: video.prompt,
     billingSource: video.billingSource,
     durationSeconds: video.durationSeconds,
+    style: video.style,
     status: video.status,
     fileData: video.fileData,
     createdAt: video.createdAt,
@@ -69,6 +87,8 @@ export async function POST(req: Request) {
   const result = await createVideo({
     userId: session.user.id,
     prompt: parsed.data.prompt,
+    durationSeconds: parsed.data.durationSeconds,
+    style: parsed.data.style,
   })
 
   if (result.reason === 'quota_exhausted') {
@@ -92,6 +112,8 @@ export async function POST(req: Request) {
       videoId: result.video.id,
       userId: session.user.id,
       prompt: parsed.data.prompt,
+      durationSeconds: parsed.data.durationSeconds,
+      stylePrompt: VIDEO_STYLES[parsed.data.style] ?? '',
     })
   } catch (error) {
     const message =
