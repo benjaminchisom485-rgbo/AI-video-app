@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Clapperboard, CircleAlert, Download, Film, Loader2, Sparkles, Wand2 } from 'lucide-react'
+import { Clapperboard, CircleAlert, Download, Film, Loader2, Repeat, Sparkles, Wand2 } from 'lucide-react'
 
 export type Entitlement = {
   canRender: boolean
@@ -44,9 +44,13 @@ const STYLES: { id: string; label: string }[] = [
 
 const DURATIONS = [
   { seconds: 2, label: '2s', hint: 'Fastest' },
-  { seconds: 3, label: '3s', hint: 'Quick' },
-  { seconds: 4, label: '4s', hint: 'Balanced' },
-  { seconds: 6, label: '6s', hint: 'Longest' },
+  { seconds: 4, label: '4s', hint: 'Fast' },
+  { seconds: 8, label: '8s', hint: 'Short' },
+  { seconds: 15, label: '15s', hint: 'Extended' },
+  { seconds: 30, label: '30s', hint: 'Half min' },
+  { seconds: 60, label: '1 min', hint: 'Minute' },
+  { seconds: 300, label: '5 min', hint: 'Long' },
+  { seconds: 1200, label: '20 min', hint: 'Longest' },
 ]
 
 const STYLE_EMOJI: Record<string, string> = {
@@ -55,6 +59,12 @@ const STYLE_EMOJI: Record<string, string> = {
   anime: '🌸',
   retro: '📺',
   dreamy: '☁️',
+}
+
+function formatDuration(seconds: number) {
+  if (seconds < 60) return `${seconds}s`
+  const minutes = seconds / 60
+  return Number.isInteger(minutes) ? `${minutes} min` : `${minutes.toFixed(1)} min`
 }
 
 export function VideoStudio({
@@ -283,13 +293,13 @@ export function VideoStudio({
               ) : (
                 <>
                   <Clapperboard size={16} aria-hidden="true" />
-                  Render {durationSeconds}s {activeStyle?.label.toLowerCase() ?? ''} video with AI
+                  Render {formatDuration(durationSeconds)} {activeStyle?.label.toLowerCase() ?? ''} video with AI
                 </>
               )}
             </button>
             <p className="studio-hint">
-              Tip: 2–3 second clips render fastest. Longer scenes and detailed prompts take more
-              time.
+              Tip: the AI films each scene as a short segment — longer picks play that scene on
+              loop to fill the length you chose. 2–4s clips render fastest.
             </p>
           </div>
         )}
@@ -300,48 +310,61 @@ export function VideoStudio({
             <p>No videos yet. Describe a scene above and render your first AI clip.</p>
           </div>
         ) : (
-          <ul className="video-list">
-            {videos.map((video) => (
-              <li key={video.id} className="video-item">
-                {video.status === 'ready' && video.fileData ? (
-                  <div className="video-frame">
-                    <video
-                      src={video.fileData}
-                      controls
-                      playsInline
-                      className="video-player"
-                      preload="metadata"
-                    />
-                    <a
-                      className="btn btn-ghost btn-sm video-download"
-                      href={video.fileData}
-                      download={`scene-${video.id.slice(0, 8)}.mp4`}
-                    >
-                      <Download size={14} aria-hidden="true" /> Download
-                    </a>
+          <ul className="video-gallery">
+            {videos.map((video) => {
+              const styleLabel =
+                STYLES.find((item) => item.id === video.style)?.label ?? video.style
+              const loops = video.durationSeconds > 8
+              return (
+                <li key={video.id} className="video-card">
+                  {video.status === 'ready' && video.fileData ? (
+                    <div className="video-card-frame">
+                      <video
+                        src={video.fileData}
+                        controls
+                        playsInline
+                        loop={loops}
+                        className="video-player"
+                        preload="metadata"
+                      />
+                      {loops ? (
+                        <span className="video-chip-loop">
+                          <Repeat size={11} aria-hidden="true" /> Loops
+                        </span>
+                      ) : null}
+                      <a
+                        className="btn btn-ghost btn-sm video-download"
+                        href={video.fileData}
+                        download={`scene-${video.id.slice(0, 8)}.mp4`}
+                      >
+                        <Download size={14} aria-hidden="true" /> Download
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="video-card-frame video-card-frame--pending" aria-label="Video render failed">
+                      <Film size={20} aria-hidden="true" />
+                      <span>Render failed — free slot refunded</span>
+                    </div>
+                  )}
+                  <div className="video-card-body">
+                    <p className="video-card-prompt">{video.prompt}</p>
+                    <div className="video-card-meta">
+                      <span className="meta-chip meta-chip--accent">{styleLabel}</span>
+                      <span className="meta-chip">{formatDuration(video.durationSeconds)}</span>
+                      <span className="meta-chip">
+                        {video.billingSource === 'free' ? 'Free render' : 'Pass render'}
+                      </span>
+                      <span className="meta-chip">
+                        {new Date(video.createdAt).toLocaleString('en-NG', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </span>
+                    </div>
                   </div>
-                ) : (
-                  <div className="video-frame video-frame--pending" aria-label="Video render failed">
-                    <Film size={20} aria-hidden="true" />
-                  </div>
-                )}
-                <div className="video-meta">
-                  <p className="video-prompt">{video.prompt}</p>
-                  <span className="history-sub">
-                    {new Date(video.createdAt).toLocaleString('en-NG', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
-                    {' · '}
-                    {video.durationSeconds}s
-                    {' · '}
-                    {STYLES.find((item) => item.id === video.style)?.label ?? video.style}
-                    {' · '}
-                    {video.billingSource === 'free' ? 'Free render' : 'Pass render'}
-                  </span>
-                </div>
-              </li>
-            ))}
+                </li>
+              )
+            })}
           </ul>
         )}
       </div>

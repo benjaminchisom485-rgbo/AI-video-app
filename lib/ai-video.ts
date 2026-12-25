@@ -199,9 +199,12 @@ export async function generateAiVideo(input: {
     const token = getToken()
     // Fewer frames keeps renders noticeably faster; the model generates
     // 8 fps clips, so 8 * duration frames covers the requested length.
-    const promptWithStyle = `${input.prompt}, ${input.stylePrompt}, ${input.durationSeconds} second video`
+    // Scenes longer than a few seconds repeat the segment, so the prompt
+    // should describe the short scene, not the total runtime.
+    const sceneSeconds = Math.min(input.durationSeconds, 4)
+    const promptWithStyle = `${input.prompt}, ${input.stylePrompt}, ${sceneSeconds} second video`
     result = await requestRender(token, promptWithStyle, {
-      num_frames: Math.min(input.durationSeconds * 8, 32),
+      num_frames: Math.min(sceneSeconds * 8, 32),
       num_inference_steps: 25,
     })
   } catch (error) {

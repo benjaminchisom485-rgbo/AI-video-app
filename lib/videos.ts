@@ -26,7 +26,9 @@ export const VIDEO_STYLES = {
 
 export type VideoStyle = keyof typeof VIDEO_STYLES
 
-export const VIDEO_DURATIONS = [2, 3, 4, 6] as const
+// The model renders a scene segment of a few seconds; longer picks play that
+// segment on repeat to fill the chosen length.
+export const VIDEO_DURATIONS = [2, 4, 8, 15, 30, 60, 300, 1200] as const
 
 export function isValidStyle(value: string): value is VideoStyle {
   return value in VIDEO_STYLES
